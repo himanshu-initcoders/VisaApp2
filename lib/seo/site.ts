@@ -38,6 +38,17 @@ export const DEFAULT_OG_IMAGE = {
   alt: `${SITE_NAME} — simplifying visas and passports for Indians`,
 } as const;
 
+/**
+ * Primary brand mark used in UI + Organization.logo JSON-LD.
+ * Prefer the wordmark over apple-touch icons for crawlers.
+ */
+export const SITE_LOGO = {
+  url: '/logo.png',
+  width: 1367,
+  height: 535,
+  alt: SITE_NAME,
+} as const;
+
 /** Clean profile URLs (no tracking query params). */
 export const SOCIAL_LINKS = {
   facebook: 'https://www.facebook.com/share/1cbfZ2NBYE/',

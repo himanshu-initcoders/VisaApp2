@@ -1,9 +1,15 @@
-import { CONTACT_EMAIL, CONTACT_PHONE } from '@/lib/contact';
+import {
+  CONTACT_EMAIL,
+  CONTACT_PHONE,
+  REGISTERED_OFFICE,
+} from '@/lib/contact';
 import {
   DEFAULT_OG_IMAGE,
   SAME_AS,
   SITE_DESCRIPTION,
+  SITE_LOGO,
   SITE_NAME,
+  SITE_TAGLINE,
 } from '@/lib/seo/site';
 
 const DEFAULT_SITE_NAME = SITE_NAME;
@@ -33,26 +39,46 @@ export interface BreadcrumbItem {
   path: string;
 }
 
+function buildRegisteredAddressJsonLd(): JsonLdDocument {
+  return {
+    '@type': 'PostalAddress',
+    ...REGISTERED_OFFICE,
+  };
+}
+
 export function buildOrganizationJsonLd(siteUrl = getSiteUrl()): JsonLdDocument {
+  const logoUrl = absoluteUrl(SITE_LOGO.url, siteUrl);
+
   return {
     '@context': 'https://schema.org',
     '@type': 'Organization',
     '@id': `${siteUrl}/#organization`,
     name: DEFAULT_SITE_NAME,
+    // Terms: owned and operated by Viserv (no separate trade name on file).
+    legalName: DEFAULT_SITE_NAME,
+    alternateName: SITE_TAGLINE,
     url: siteUrl,
-    logo: absoluteUrl('/apple-touch-icon.png', siteUrl),
+    logo: {
+      '@type': 'ImageObject',
+      '@id': `${siteUrl}/#logo`,
+      url: logoUrl,
+      contentUrl: logoUrl,
+      caption: SITE_LOGO.alt,
+      width: SITE_LOGO.width,
+      height: SITE_LOGO.height,
+    },
     image: absoluteUrl(DEFAULT_OG_IMAGE.url, siteUrl),
     description: DEFAULT_DESCRIPTION,
+    slogan: SITE_TAGLINE,
     email: CONTACT_EMAIL,
     telephone: CONTACT_PHONE,
-    sameAs: SAME_AS,
-    address: {
-      '@type': 'PostalAddress',
-      streetAddress: 'No 5/1, 1st Cross, RRMR Extn, KH Road',
-      addressLocality: 'Bengaluru',
-      addressRegion: 'Karnataka',
-      postalCode: '560027',
-      addressCountry: 'IN',
+    // Verified public profiles (Footer + facebook-domain-verification in layout).
+    sameAs: [...SAME_AS],
+    address: buildRegisteredAddressJsonLd(),
+    location: {
+      '@type': 'Place',
+      name: `${DEFAULT_SITE_NAME} registered office`,
+      address: buildRegisteredAddressJsonLd(),
     },
     contactPoint: [
       {
