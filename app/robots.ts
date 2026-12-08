@@ -23,6 +23,8 @@ const PUBLIC_DISALLOW = [
   '/documents/',
   '/traveller-profiles/',
   '/profile/',
+  '/account/',
+  '/checkout/',
   '/signin',
   '/signin/',
   '/admin/login',

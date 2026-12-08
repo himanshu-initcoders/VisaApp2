@@ -68,6 +68,13 @@ export function buildOrganizationJsonLd(siteUrl = getSiteUrl()): JsonLdDocument 
       '@type': 'Country',
       name: 'India',
     },
+    knowsAbout: [
+      'Tourist visas',
+      'Business visas',
+      'Electronic visas',
+      'Indian passport services',
+      'International travel documentation',
+    ],
   };
 }
 
