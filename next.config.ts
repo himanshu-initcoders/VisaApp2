@@ -51,6 +51,21 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  // /public files default to max-age=0 (revalidate every visit). Hashed
+  // /_next/static assets keep Next's immutable header regardless of this rule.
+  async headers() {
+    return [
+      {
+        source: '/:file((?!_next/|api/).+\\.(?:avif|webp|png|jpe?g|gif|svg|ico|mp4|webm))',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=86400, stale-while-revalidate=604800',
+          },
+        ],
+      },
+    ];
+  },
   // pdfjs / tesseract load workers and wasm from CDN at runtime
   serverExternalPackages: [
     'tesseract.js',

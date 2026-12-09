@@ -4,10 +4,19 @@
  */
 
 import { loadEnabledCountriesWithProcesses } from '@/lib/db/queries/public';
+import { getCountryCardImage } from '@/lib/public';
 import { toAppMediaUrl } from '@/lib/upload/mediaUrl';
 
-const IMAGE_WIDTHS = [640, 750, 828, 1080, 1200, 1920] as const;
-const IMAGE_QUALITIES = [90, 95] as const;
+// Next caches optimized images per (url, width, quality, output mime type), so
+// these must mirror what the components request or the warm is wasted.
+// Card image: home cards + /visa/[cc] hero + process cards (default q=75).
+const CARD_IMAGE_WIDTHS = [384, 640, 750, 828, 1080, 1200, 1920] as const;
+const CARD_IMAGE_QUALITY = 75;
+// Listing hero: ListingHero `quality={90}`, sizes 58vw / 100vw.
+const LISTING_HERO_WIDTHS = [640, 750, 828, 1080, 1200, 1920] as const;
+const LISTING_HERO_QUALITY = 90;
+// Same negotiation as a modern browser → first entry of `images.formats` (AVIF).
+const BROWSER_IMAGE_ACCEPT = 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8';
 const CONCURRENCY = 4;
 
 function normalizeOrigin(raw: string): string {
@@ -58,32 +67,33 @@ async function mapPool<T>(
   await Promise.all(runners);
 }
 
-async function fetchQuiet(url: string): Promise<boolean> {
+async function fetchQuiet(url: string, accept = '*/*'): Promise<boolean> {
   try {
     const response = await fetch(url, {
       method: 'GET',
       redirect: 'follow',
       cache: 'no-store',
-      headers: { Accept: '*/*' },
+      headers: { Accept: accept },
     });
+    // Drain the body so the optimizer finishes writing its cache entry.
+    await response.arrayBuffer();
     return response.ok;
   } catch {
     return false;
   }
 }
 
-function optimizedImageUrls(origin: string, mediaPath: string): string[] {
+function optimizedImageUrls(
+  origin: string,
+  mediaPath: string,
+  widths: readonly number[],
+  quality: number
+): string[] {
   if (!mediaPath.startsWith('/')) return [];
   const encoded = encodeURIComponent(mediaPath);
-  const urls: string[] = [];
-  for (const width of IMAGE_WIDTHS) {
-    for (const quality of IMAGE_QUALITIES) {
-      urls.push(
-        `${origin}/_next/image?url=${encoded}&w=${width}&q=${quality}`
-      );
-    }
-  }
-  return urls;
+  return widths.map(
+    (width) => `${origin}/_next/image?url=${encoded}&w=${width}&q=${quality}`
+  );
 }
 
 export type WarmPublicCatalogResult = {
@@ -113,12 +123,38 @@ export async function warmPublicVisaCatalog(options?: {
       )
     : countries;
 
-  const pagePaths = new Set<string>();
+  const pagePaths = new Set<string>(options?.countryCode ? [] : ['/']);
   const mediaPaths = new Set<string>();
+  const imageUrls = new Set<string>();
 
   for (const country of filtered) {
+    pagePaths.add(`/visa/${country.iso2Code.toLowerCase()}`);
+
+    const card = getCountryCardImage(country.images)?.url;
+    if (card?.startsWith('/')) {
+      mediaPaths.add(card);
+      for (const url of optimizedImageUrls(
+        origin,
+        card,
+        CARD_IMAGE_WIDTHS,
+        CARD_IMAGE_QUALITY
+      )) {
+        imageUrls.add(url);
+      }
+    }
+
     const hero = resolveHeroUrl(country.images);
-    if (hero?.startsWith('/')) mediaPaths.add(hero);
+    if (hero?.startsWith('/')) {
+      mediaPaths.add(hero);
+      for (const url of optimizedImageUrls(
+        origin,
+        hero,
+        LISTING_HERO_WIDTHS,
+        LISTING_HERO_QUALITY
+      )) {
+        imageUrls.add(url);
+      }
+    }
 
     for (const listing of country.visaListings) {
       if (listing.slug) {
@@ -131,7 +167,7 @@ export async function warmPublicVisaCatalog(options?: {
 
   const pages = [...pagePaths];
   const media = [...mediaPaths];
-  const images = media.flatMap((path) => optimizedImageUrls(origin, path));
+  const images = [...imageUrls];
 
   let pagesOk = 0;
   let mediaOk = 0;
@@ -147,7 +183,7 @@ export async function warmPublicVisaCatalog(options?: {
   });
 
   await mapPool(images, CONCURRENCY, async (url) => {
-    if (await fetchQuiet(url)) imagesOk += 1;
+    if (await fetchQuiet(url, BROWSER_IMAGE_ACCEPT)) imagesOk += 1;
   });
 
   const result: WarmPublicCatalogResult = {
@@ -164,8 +200,10 @@ export async function warmPublicVisaCatalog(options?: {
 /** Fire-and-forget warm after admin revalidation (never blocks the mutation). */
 export function scheduleWarmPublicVisaCatalog(options?: {
   countryCode?: string;
+  origin?: string;
+  delayMs?: number;
 }) {
-  const origin = publicOrigin();
+  const origin = options?.origin || publicOrigin();
   if (!origin) return;
   // Skip self-warm against unreachable local hosts in some CI/build contexts.
   if (
@@ -175,7 +213,18 @@ export function scheduleWarmPublicVisaCatalog(options?: {
     return;
   }
 
-  void warmPublicVisaCatalog(options).catch((error) => {
-    console.warn('scheduleWarmPublicVisaCatalog failed:', error);
-  });
+  const run = () => {
+    void warmPublicVisaCatalog({
+      countryCode: options?.countryCode,
+      origin,
+    }).catch((error) => {
+      console.warn('scheduleWarmPublicVisaCatalog failed:', error);
+    });
+  };
+
+  if (options?.delayMs) {
+    setTimeout(run, options.delayMs).unref?.();
+  } else {
+    run();
+  }
 }

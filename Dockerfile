@@ -66,6 +66,9 @@ RUN apt-get update \
 COPY --from=builder /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+# Mount point for the persistent image-optimizer volume; a fresh named volume
+# inherits this ownership so the non-root server can write to it.
+RUN mkdir -p .next/cache/images && chown -R nextjs:nodejs .next/cache
 
 USER nextjs
 EXPOSE 3000

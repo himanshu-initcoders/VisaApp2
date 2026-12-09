@@ -1,0 +1,13 @@
+HTTP/1.1 200 OK
+Alt-Svc: h3=":443"; ma=2592000
+Cache-Control: public, max-age=86400, must-revalidate
+Content-Disposition: attachment; filename="media.avif"
+Content-Length: 8172
+Content-Security-Policy: script-src 'none'; frame-src 'none'; sandbox;
+Content-Type: image/avif
+Date: Wed, 09 Dec 2026 13:12:54 GMT
+Etag: IliAsPyvT2gZt06IMJbZ3nUsZe8vEZmX7WA3N7nhvYw
+Vary: Accept
+Via: 1.1 Caddy
+X-Nextjs-Cache: HIT
+

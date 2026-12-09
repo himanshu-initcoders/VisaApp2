@@ -38,6 +38,9 @@ services:
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    volumes:
+      # Optimized /_next/image output; without this every deploy re-encodes all images.
+      - next_image_cache:/app/.next/cache/images
     expose:
       - "3000"
     deploy:
@@ -98,6 +101,7 @@ volumes:
   caddy_data:
   caddy_config:
   jenkins_home:
+  next_image_cache:
 
 networks:
   visa_net:
